@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vigil-tsdb"
+version = "1.0.0"
+description = "轻量可观测性后端：指标写入、PromQL 子集查询、规则评估与告警通知"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn[standard]==0.34.0",
+  "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "pyyaml==6.0.2"]
+
+[project.scripts]
+vigil = "vigil.__main__:main"
+
+[tool.setuptools]
+packages = ["vigil", "vigil.api", "vigil.domain", "vigil.engine", "vigil.storage"]
+
+[tool.setuptools.package-data]
+"vigil" = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

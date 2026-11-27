@@ -1,0 +1,34 @@
+services:
+  vigil:
+    build: .
+    image: vigil:1.0.0
+    container_name: vigil
+    ports:
+      - "8080:8080"
+    environment:
+      VIGIL_DATA_DIR: /data
+      VIGIL_TOKEN_ADMIN: ${VIGIL_TOKEN_ADMIN:-dev-admin-token}
+      VIGIL_TOKEN_OPERATOR: ${VIGIL_TOKEN_OPERATOR:-dev-operator-token}
+      VIGIL_TOKEN_VIEWER: ${VIGIL_TOKEN_VIEWER:-dev-viewer-token}
+      VIGIL_TOKEN_AGENT: ${VIGIL_TOKEN_AGENT:-dev-agent-token}
+      VIGIL_BLOCK_WINDOW_MS: "300000"
+      VIGIL_SEAL_DELAY_MS: "60000"
+      VIGIL_RAW_RETENTION_MS: "86400000"
+      VIGIL_ROLLUP_RETENTION_MS: "604800000"
+      VIGIL_EVAL_INTERVAL_MS: "10000"
+      VIGIL_DISPATCH_INTERVAL_MS: "1000"
+      VIGIL_COMPACT_INTERVAL_MS: "10000"
+      VIGIL_INGEST_RATE: "5000"
+      VIGIL_INGEST_BURST: "10000"
+    volumes:
+      - vigil-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/api/v1/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  vigil-data:

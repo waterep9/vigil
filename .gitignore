@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 运行期数据目录（本地 SQLite 库，不入库）
+data/
+*.db
+*.db-wal
+*.db-shm
+
+.env
+
+# 压测 / 演练产物
+*.log
+loadtest-*.json
