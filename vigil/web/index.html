@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vigil · 指标与告警平台</title>
+  <link rel="icon" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">V</span>
+      <div>
+        <h1>Vigil</h1>
+        <p class="sub">指标写入 · 规则评估 · 告警状态机 · 通知投递</p>
+      </div>
+    </div>
+    <div class="token-bar">
+      <label for="token">访问令牌</label>
+      <input id="token" type="password" placeholder="X-API-Token" autocomplete="off" />
+      <button id="save-token" class="ghost">保存</button>
+      <span id="whoami" class="pill">未连接</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">概览</button>
+    <button data-tab="explore">查询</button>
+    <button data-tab="rules">规则</button>
+    <button data-tab="alerts">告警</button>
+    <button data-tab="silences">静默</button>
+    <button data-tab="channels">通道</button>
+    <button data-tab="notifications">通知队列</button>
+    <button data-tab="audit">审计</button>
+  </nav>
+
+  <main>
+    <!-- 概览 -->
+    <section id="tab-overview" class="panel active">
+      <div class="cards" id="overview-cards"></div>
+      <div class="split">
+        <div class="card">
+          <h2>存储与压缩</h2>
+          <div id="storage-stats" class="kv"></div>
+        </div>
+        <div class="card">
+          <h2>最近告警事件</h2>
+          <div id="recent-events" class="events"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>操作</h2>
+        <div class="row">
+          <button id="btn-evaluate">立即评估一轮</button>
+          <button id="btn-compact" class="ghost">封存冷数据</button>
+          <button id="btn-bootstrap" class="ghost">灌入演示数据</button>
+        </div>
+        <p class="hint">演示数据会写入 1 小时合成指标，并自动创建两条规则与一个本地 demo 通道。</p>
+      </div>
+    </section>
+
+    <!-- 查询 -->
+    <section id="tab-explore" class="panel">
+      <div class="card">
+        <h2>查询（PromQL 子集）</h2>
+        <div class="row">
+          <input id="query-input" class="grow mono" value='sum by (service) (rate(http_requests_total[5m]))' />
+          <select id="query-range">
+            <option value="900000">最近 15 分钟</option>
+            <option value="3600000" selected>最近 1 小时</option>
+            <option value="21600000">最近 6 小时</option>
+            <option value="86400000">最近 24 小时</option>
+          </select>
+          <select id="query-step">
+            <option value="15000">15s</option>
+            <option value="60000" selected>60s</option>
+            <option value="300000">5m</option>
+          </select>
+          <button id="btn-query">执行</button>
+        </div>
+        <p class="hint mono" id="query-hint">支持 sum/avg/min/max/count/stddev、by/without、rate/increase/*_over_time、topk 与阈值过滤。</p>
+      </div>
+      <div class="card">
+        <div id="chart" class="chart"></div>
+        <div id="query-meta" class="hint"></div>
+      </div>
+      <div class="card">
+        <h2>结果明细</h2>
+        <div class="table-wrap"><table id="query-table"></table></div>
+      </div>
+    </section>
+
+    <!-- 规则 -->
+    <section id="tab-rules" class="panel">
+      <div class="card">
+        <h2>规则列表</h2>
+        <div class="table-wrap"><table id="rules-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>新建规则</h2>
+        <div class="grid2">
+          <label>名称 <input id="rule-name" placeholder="checkout-error-rate" /></label>
+          <label>严重级别
+            <select id="rule-severity">
+              <option value="critical">critical</option>
+              <option value="warning" selected>warning</option>
+              <option value="info">info</option>
+            </select>
+          </label>
+          <label class="span2">表达式 <input id="rule-expr" class="mono" placeholder='sum(rate(http_errors_total[5m])) > 0.05' /></label>
+          <label>持续时间（秒） <input id="rule-for" type="number" value="60" min="0" /></label>
+          <label>分组 <input id="rule-group" value="default" /></label>
+          <label class="span2">摘要 <input id="rule-summary" placeholder="checkout 错误率异常" /></label>
+        </div>
+        <div class="row">
+          <button id="btn-rule-create">创建</button>
+          <button id="btn-rule-preview" class="ghost">试算（不落状态）</button>
+        </div>
+        <pre id="rule-preview" class="output"></pre>
+      </div>
+    </section>
+
+    <!-- 告警 -->
+    <section id="tab-alerts" class="panel">
+      <div class="card">
+        <div class="row space">
+          <h2>告警</h2>
+          <select id="alert-filter">
+            <option value="">全部状态</option>
+            <option value="firing">firing</option>
+            <option value="pending">pending</option>
+            <option value="resolved">resolved</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table id="alerts-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>状态时间线</h2>
+        <div id="alert-timeline" class="events"><p class="hint">点击上方告警查看。</p></div>
+      </div>
+    </section>
+
+    <!-- 静默 -->
+    <section id="tab-silences" class="panel">
+      <div class="card">
+        <h2>静默窗口</h2>
+        <div class="table-wrap"><table id="silences-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>新建静默</h2>
+        <div class="grid2">
+          <label>标签名 <input id="silence-name" value="service" /></label>
+          <label>标签值 <input id="silence-value" value="checkout" /></label>
+          <label>持续时间（分钟） <input id="silence-minutes" type="number" value="30" min="1" /></label>
+          <label>说明 <input id="silence-comment" placeholder="发布窗口" /></label>
+        </div>
+        <div class="row"><button id="btn-silence">创建静默</button></div>
+      </div>
+    </section>
+
+    <!-- 通道 -->
+    <section id="tab-channels" class="panel">
+      <div class="card">
+        <h2>通知通道</h2>
+        <div class="table-wrap"><table id="channels-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>新建通道</h2>
+        <div class="grid2">
+          <label>名称 <input id="channel-name" value="oncall" /></label>
+          <label>类型
+            <select id="channel-kind">
+              <option value="demo">demo（本地落库）</option>
+              <option value="webhook">webhook</option>
+            </select>
+          </label>
+          <label class="span2">URL <input id="channel-url" class="mono" placeholder="https://example.com/hook" /></label>
+        </div>
+        <div class="row"><button id="btn-channel">创建通道</button></div>
+      </div>
+    </section>
+
+    <!-- 通知队列 -->
+    <section id="tab-notifications" class="panel">
+      <div class="cards" id="notify-cards"></div>
+      <div class="card">
+        <h2>队列明细</h2>
+        <div class="table-wrap"><table id="notifications-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>本地 demo 投递</h2>
+        <div class="table-wrap"><table id="deliveries-table"></table></div>
+      </div>
+    </section>
+
+    <!-- 审计 -->
+    <section id="tab-audit" class="panel">
+      <div class="card">
+        <h2>审计日志</h2>
+        <div class="table-wrap"><table id="audit-table"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
